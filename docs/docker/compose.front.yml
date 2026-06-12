@@ -1,0 +1,27 @@
+services:
+  projet4c-front:
+    build:
+      context: .
+      dockerfile: 'Dockerfile.front'
+      args:
+        no_proxy: '${no_proxy:-}'
+        ftp_proxy: '${ftp_proxy:-}'
+        https_proxy: '${https_proxy:-}'
+        http_proxy: '${http_proxy:-}'
+        all_proxy: '${all_proxy:-}'
+        NO_PROXY: '${NO_PROXY:-}'
+        FTP_PROXY: '${FTP_PROXY:-}'
+        HTTPS_PROXY: '${HTTPS_PROXY:-}'
+        HTTP_PROXY: '${HTTP_PROXY:-}'
+        ALL_PROXY: '${ALL_PROXY:-}'
+    ports:
+      - '${projet4c_port:-80}:80'
+    environment:
+      NODE_ENV: 'production'
+      MINIO_EXTERNAL_URL: '/minio'
+    hostname: 'projet4c-front'
+    networks:
+      - 'projet4c-preprod'
+networks:
+  projet4c-preprod:
+    external: true

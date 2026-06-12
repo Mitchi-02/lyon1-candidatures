@@ -1,0 +1,20 @@
+services:
+  projet4c-frontend:
+    image: node:24-alpine
+    user: node
+    working_dir: /home/node/app
+    command: "sh -c 'npm ci && npx next dev -p 8000'"
+    volumes:
+      - .:/home/node/app
+    ports:
+      - "8000:8000"
+    container_name: projet4c-frontend
+    networks:
+      - projet4c-app
+    environment:
+      NEXT_PUBLIC_API_ROOT: http://localhost:3000/
+      NEXT_PUBLIC_FRONT_URL_DEV: "http://localhost:3000"
+      NEXT_PUBLIC_FRONT_URL_PROD: "http://localhost:3000"
+networks:
+  projet4c-app:
+    external: true

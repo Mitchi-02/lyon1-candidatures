@@ -1,0 +1,3060 @@
+openapi: 3.0.3
+info:
+  title: Projet 4C API
+  version: 0.4.0
+  description: |-
+    Spécification complète incluant auth, profil, évaluateurs, sessions, statistiques et tous les endpoints admin.
+servers:
+  - url: http://localhost:4000
+    description: Dev local
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Authentification JWT
+  - name: Profile
+    description: Lecture/mise à jour du profil courant
+  - name: Évaluateurs
+    description: Gestion des utilisateurs avec rôle évaluateur
+  - name: Responsable - Sessions
+    description: Gestion des sessions (Responsable - CRUD complet)
+  - name: Responsable - Stats
+    description: Statistiques pour le responsable de formation
+  - name: Evaluateur - Sessions
+    description: Consultation des sessions assignées (Evaluateur - lecture seule)
+  - name: Evaluateur - Stats
+    description: Statistiques personnelles de l'évaluateur
+  - name: Admin - Niveaux
+    description: Gestion des niveaux d'études (admin)
+  - name: Admin - Statuts
+    description: Gestion des statuts de candidature (admin)
+  - name: Admin - Evaluations
+    description: Gestion des types d'évaluation (admin)
+  - name: Admin - Categories
+    description: Gestion des catégories (admin)
+  - name: Admin - Types Candidatures
+    description: Gestion des types de candidature (admin)
+  - name: Admin - Bilan Recommandations
+    description: Gestion des recommandations de bilan (admin)
+  - name: Admin - Formations
+    description: Gestion des formations (admin)
+  - name: Admin - Universités
+    description: Gestion des universités (admin)
+  - name: Admin - Users
+    description: Gestion des utilisateurs (admin)
+  - name: Admin - Roles
+    description: Gestion des rôles (admin)
+  - name: Candidatures
+    description: Gestion des candidatures
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthRequest:
+      type: object
+      properties:
+        role:
+          type: string
+      required: [role]
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+    UniversityStats:
+      type: object
+      properties:
+        universite:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            pays:
+              type: string
+              nullable: true
+        candidatures_2025:
+          type: integer
+          description: Nombre de candidatures pour l'année en cours
+        candidatures_avant_2025:
+          type: integer
+          description: Nombre de candidatures des années précédentes
+        recrutes:
+          type: integer
+          description: Nombre de candidats acceptés
+        niveau:
+          type: string
+          description: Niveau calculé à partir de la moyenne des notes (Excellent, Très Bien, Bien, Passable, Insuffisant)
+        commentaires:
+          type: array
+          items:
+            type: string
+          description: Liste des commentaires sur cette université pour la formation
+    UniversityHistoryEntry:
+      type: object
+      properties:
+        candidat_nom:
+          type: string
+        candidat_prenom:
+          type: string
+        annee:
+          type: integer
+          nullable: true
+          description: Année du diplôme
+        niveau:
+          type: string
+          nullable: true
+          description: Niveau d'études
+        moyenne:
+          type: string
+          nullable: true
+          description: Moyenne obtenue
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+      description: Au moins un champ est requis.
+    ProfilePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+      required: [current_password, new_password]
+    EvaluateurCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          description: Optionnel. Par défaut "password" sera utilisé.
+      required: [nom, prenom, email]
+    EvaluateurUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+      description: Au moins un champ est requis.
+    TypeCandidature:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Formation:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        niveau_id:
+          type: integer
+        responsable_id:
+          type: integer
+        caracteristiques:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Session:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        date_debut:
+          type: string
+          format: date
+        date_fin:
+          type: string
+          format: date
+        type_id:
+          type: integer
+        formation_id:
+          type: integer
+        responsable_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    SessionWithRelations:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          properties:
+            type:
+              $ref: '#/components/schemas/TypeCandidature'
+            formation:
+              $ref: '#/components/schemas/Formation'
+    SessionCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+          minLength: 3
+        date_debut:
+          type: string
+          format: date-time
+        date_fin:
+          type: string
+          format: date-time
+        type_id:
+          type: integer
+        evaluateurs_ids:
+          type: array
+          items:
+            type: integer
+          description: IDs des évaluateurs assignés à cette session
+          default: []
+      required: [nom, date_debut, date_fin, type_id]
+    SessionUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+          minLength: 3
+        date_debut:
+          type: string
+          format: date-time
+        date_fin:
+          type: string
+          format: date-time
+        type_id:
+          type: integer
+        evaluateurs_ids:
+          type: array
+          items:
+            type: integer
+          description: IDs des évaluateurs assignés à cette session
+      description: Au moins un champ est requis
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+    Niveau:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    NiveauCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    NiveauUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    Statut:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StatutCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    StatutUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    Evaluation:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    EvaluationCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    EvaluationUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    Categorie:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CategorieCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    CategorieUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    TypeCandidatureCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    TypeCandidatureUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    BilanRecommandation:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BilanRecommandationCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+      required: [nom]
+    BilanRecommandationUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+    FormationCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        niveau_id:
+          type: integer
+        responsable_id:
+          type: integer
+        caracteristiques:
+          type: array
+          items:
+            type: string
+      required: [nom, niveau_id, responsable_id]
+    FormationUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        niveau_id:
+          type: integer
+        responsable_id:
+          type: integer
+        caracteristiques:
+          type: array
+          items:
+            type: string
+    Universite:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        adresse:
+          type: string
+        ville:
+          type: string
+        pays:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    UniversiteCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        adresse:
+          type: string
+        ville:
+          type: string
+        pays:
+          type: string
+      required: [nom, adresse, ville, pays]
+    UniversiteUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        adresse:
+          type: string
+        ville:
+          type: string
+        pays:
+          type: string
+    UserWithRole:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+        role_id:
+          type: integer
+        role:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    UserCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        role_id:
+          type: integer
+      required: [nom, prenom, email, password, role_id]
+    UserUpdateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        role_id:
+          type: integer
+    Role:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    # --- Candidature Schemas ---
+    Candidat:
+      type: object
+      properties:
+        id:
+          type: integer
+        ine:
+          type: string
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+        age:
+          type: integer
+          nullable: true
+        diplome_annee:
+          type: integer
+          nullable: true
+        diplome_universite_id:
+          type: integer
+          nullable: true
+        diplome_formation:
+          type: string
+          nullable: true
+        diplome_niveau_id:
+          type: integer
+          nullable: true
+        diplome_moyenne:
+          type: number
+          nullable: true
+        en_cesure:
+          type: boolean
+        annee_universite_id:
+          type: integer
+          nullable: true
+        annee_formation:
+          type: string
+          nullable: true
+        annee_niveau_id:
+          type: integer
+          nullable: true
+        caracteristiques:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CandidatSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        ine:
+          type: string
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+    Candidature:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidat:
+          $ref: '#/components/schemas/Candidat'
+        session:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            date_debut:
+              type: string
+              format: date
+            date_fin:
+              type: string
+              format: date
+        evaluateur:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+            email:
+              type: string
+        statut:
+          $ref: '#/components/schemas/Statut'
+        categorie:
+          $ref: '#/components/schemas/Categorie'
+          nullable: true
+        evaluation:
+          $ref: '#/components/schemas/Evaluation'
+          nullable: true
+        type:
+          $ref: '#/components/schemas/TypeCandidature'
+        bordereau:
+          type: string
+        pdf_path:
+          type: string
+          nullable: true
+        id_externe:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CandidatureListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidat:
+          $ref: '#/components/schemas/CandidatSummary'
+        session:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+        evaluateur:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        statut:
+          $ref: '#/components/schemas/Statut'
+        categorie:
+          $ref: '#/components/schemas/Categorie'
+          nullable: true
+        evaluation:
+          $ref: '#/components/schemas/Evaluation'
+          nullable: true
+        type:
+          $ref: '#/components/schemas/TypeCandidature'
+        bordereau:
+          type: string
+        id_externe:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CandidatureCreateRequest:
+      type: object
+      properties:
+        candidat_id:
+          type: integer
+        session_id:
+          type: integer
+        evaluateur_id:
+          type: integer
+          nullable: true
+        statut_id:
+          type: integer
+        categorie_id:
+          type: integer
+          nullable: true
+        evaluation_id:
+          type: integer
+          nullable: true
+        bordereau:
+          type: string
+        pdf_path:
+          type: string
+          nullable: true
+        id_externe:
+          type: string
+          nullable: true
+        type_id:
+          type: integer
+      required: [candidat_id, session_id, statut_id, bordereau, type_id]
+    CandidatureUpdateRequest:
+      type: object
+      properties:
+        evaluateur_id:
+          type: integer
+          nullable: true
+        statut_id:
+          type: integer
+        categorie_id:
+          type: integer
+          nullable: true
+        evaluation_id:
+          type: integer
+          nullable: true
+        pdf_path:
+          type: string
+          nullable: true
+      description: Au moins un champ est requis.
+    CandidatureStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        unassigned:
+          type: integer
+        categorized:
+          type: integer
+        evaluated:
+          type: integer
+        percentages:
+          type: object
+          properties:
+            categorized:
+              type: string
+            evaluated:
+              type: string
+            unassigned:
+              type: string
+        by_statut:
+          type: array
+          items:
+            type: object
+            properties:
+              statut_id:
+                type: integer
+              statut_nom:
+                type: string
+              count:
+                type: integer
+        by_categorie:
+          type: array
+          items:
+            type: object
+            properties:
+              categorie_id:
+                type: integer
+              categorie_nom:
+                type: string
+              count:
+                type: integer
+        by_evaluateur:
+          type: array
+          items:
+            type: object
+            properties:
+              evaluateur_id:
+                type: integer
+                nullable: true
+              evaluateur_nom:
+                type: string
+              count:
+                type: integer
+              percentage:
+                type: string
+paths:
+  /auth:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Authentification (stub actuel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Token JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+  /profile:
+    get:
+      tags: [Profile]
+      summary: Récupérer le profil courant
+      responses:
+        '200':
+          description: Profil utilisateur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401': { description: Unauthorized }
+    put:
+      tags: [Profile]
+      summary: Mettre à jour le profil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401': { description: Unauthorized }
+  /profile/password:
+    put:
+      tags: [Profile]
+      summary: Changer le mot de passe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePasswordRequest'
+      responses:
+        '200': { description: Mot de passe mis à jour }
+        '401': { description: Unauthorized }
+        '409': { description: Conflit }
+  /evaluateur:
+    get:
+      tags: ["Évaluateurs"]
+      summary: Lister les évaluateurs
+      responses:
+        '200':
+          description: Liste des évaluateurs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+        '401': { description: Unauthorized }
+    post:
+      tags: ["Évaluateurs"]
+      summary: Créer un évaluateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateurCreateRequest'
+      responses:
+        '201':
+          description: Évaluateur créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401': { description: Unauthorized }
+  /evaluateur/{id}:
+    get:
+      tags: ["Évaluateurs"]
+      summary: Récupérer un évaluateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Évaluateur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+    put:
+      tags: ["Évaluateurs"]
+      summary: Mettre à jour un évaluateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateurUpdateRequest'
+      responses:
+        '200':
+          description: Évaluateur mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '400': { description: Requête invalide }
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+        '409': { description: Email déjà utilisé }
+    delete:
+      tags: ["Évaluateurs"]
+      summary: Supprimer un évaluateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+  /responsable/sessions:
+    get:
+      tags: [Responsable - Sessions]
+      summary: Lister les sessions (Responsable)
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des sessions avec pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionWithRelations'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401': { description: Unauthorized }
+    post:
+      tags: [Responsable - Sessions]
+      summary: Créer une session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+      responses:
+        '201':
+          description: Session créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Session'
+        '401': { description: Unauthorized }
+  # --- Candidatures ---
+  /candidatures:
+    get:
+      tags: [Candidatures]
+      summary: Lister les candidatures
+      description: Liste les candidatures avec filtres optionnels.
+      parameters:
+        - in: query
+          name: session_id
+          schema:
+            type: integer
+          description: Filtrer par session
+        - in: query
+          name: evaluateur_id
+          schema:
+            type: integer
+          description: Filtrer par évaluateur
+        - in: query
+          name: statut_id
+          schema:
+            type: integer
+          description: Filtrer par statut
+        - in: query
+          name: categorie_id
+          schema:
+            type: integer
+          description: Filtrer par catégorie
+        - in: query
+          name: evaluation_id
+          schema:
+            type: integer
+          description: Filtrer par évaluation
+        - in: query
+          name: type_id
+          schema:
+            type: integer
+          description: Filtrer par type de candidature
+      responses:
+        '200':
+          description: Liste des candidatures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CandidatureListItem'
+        '401': { description: Unauthorized }
+    post:
+      tags: [Candidatures]
+      summary: Créer une candidature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidatureCreateRequest'
+      responses:
+        '201':
+          description: Candidature créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Candidature'
+        '401': { description: Unauthorized }
+        '422': { description: Erreur de validation }
+  /candidatures/stats:
+    get:
+      tags: [Candidatures]
+      summary: Statistiques des candidatures d'une session
+      description: Retourne les statistiques détaillées pour une session donnée.
+      parameters:
+        - in: query
+          name: session_id
+          required: true
+          schema:
+            type: integer
+          description: ID de la session
+      responses:
+        '200':
+          description: Statistiques
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CandidatureStats'
+        '400': { description: session_id requis }
+        '401': { description: Unauthorized }
+  /candidatures/history/{candidat_id}:
+    get:
+      tags: [Candidatures]
+      summary: Historique des candidatures d'un candidat
+      parameters:
+        - in: path
+          name: candidat_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Historique des candidatures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CandidatureListItem'
+        '401': { description: Unauthorized }
+  /candidatures/{id}:
+    get:
+      tags: [Candidatures]
+      summary: Récupérer une candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Candidature
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Candidature'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+    put:
+      tags: [Candidatures]
+      summary: Mettre à jour une candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidatureUpdateRequest'
+      responses:
+        '200':
+          description: Candidature mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Candidature'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+        '422': { description: Erreur de validation }
+    delete:
+      tags: [Candidatures]
+      summary: Supprimer une candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+  /evaluateur/sessions:
+    get:
+      tags: [Evaluateur - Sessions]
+      summary: Lister les sessions assignées (Evaluateur)
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des sessions assignées avec pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionWithRelations'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401': { description: Unauthorized }
+  /evaluateur/sessions/{id}:
+    get:
+      tags: [Evaluateur - Sessions]
+      summary: Récupérer une session assignée
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Session assignée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SessionWithRelations'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé ou non assigné }
+  /responsable/sessions/{id}:
+    get:
+      tags: [Responsable - Sessions]
+      summary: Récupérer une session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SessionWithRelations'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+    put:
+      tags: [Responsable - Sessions]
+      summary: Mettre à jour une session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionUpdateRequest'
+      responses:
+        '200':
+          description: Session mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Session'
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+    delete:
+      tags: [Responsable - Sessions]
+      summary: Supprimer une session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+        '401': { description: Unauthorized }
+        '404': { description: Non trouvé }
+  /admin/niveaux:
+    get:
+      tags: [Admin - Niveaux]
+      summary: Lister les niveaux
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des niveaux
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Niveau'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Niveaux]
+      summary: Créer un niveau
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NiveauCreateRequest'
+      responses:
+        '201':
+          description: Niveau créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Niveau'
+  /admin/niveaux/{id}:
+    get:
+      tags: [Admin - Niveaux]
+      summary: Récupérer un niveau
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Niveau
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Niveau'
+    put:
+      tags: [Admin - Niveaux]
+      summary: Mettre à jour un niveau
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NiveauUpdateRequest'
+      responses:
+        '200':
+          description: Niveau mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Niveau'
+    delete:
+      tags: [Admin - Niveaux]
+      summary: Supprimer un niveau
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/statuts:
+    get:
+      tags: [Admin - Statuts]
+      summary: Lister les statuts
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des statuts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Statut'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Statuts]
+      summary: Créer un statut
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatutCreateRequest'
+      responses:
+        '201':
+          description: Statut créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Statut'
+  /admin/statuts/{id}:
+    get:
+      tags: [Admin - Statuts]
+      summary: Récupérer un statut
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Statut
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Statut'
+    put:
+      tags: [Admin - Statuts]
+      summary: Mettre à jour un statut
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatutUpdateRequest'
+      responses:
+        '200':
+          description: Statut mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Statut'
+    delete:
+      tags: [Admin - Statuts]
+      summary: Supprimer un statut
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/evaluations:
+    get:
+      tags: [Admin - Evaluations]
+      summary: Lister les évaluations
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des évaluations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Evaluation'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Evaluations]
+      summary: Créer une évaluation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationCreateRequest'
+      responses:
+        '201':
+          description: Évaluation créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Evaluation'
+  /admin/evaluations/{id}:
+    get:
+      tags: [Admin - Evaluations]
+      summary: Récupérer une évaluation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Évaluation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Evaluation'
+    put:
+      tags: [Admin - Evaluations]
+      summary: Mettre à jour une évaluation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationUpdateRequest'
+      responses:
+        '200':
+          description: Évaluation mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Evaluation'
+    delete:
+      tags: [Admin - Evaluations]
+      summary: Supprimer une évaluation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/categories:
+    get:
+      tags: [Admin - Categories]
+      summary: Lister les catégories
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des catégories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Categorie'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Categories]
+      summary: Créer une catégorie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategorieCreateRequest'
+      responses:
+        '201':
+          description: Catégorie créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Categorie'
+  /admin/categories/{id}:
+    get:
+      tags: [Admin - Categories]
+      summary: Récupérer une catégorie
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Catégorie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Categorie'
+    put:
+      tags: [Admin - Categories]
+      summary: Mettre à jour une catégorie
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategorieUpdateRequest'
+      responses:
+        '200':
+          description: Catégorie mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Categorie'
+    delete:
+      tags: [Admin - Categories]
+      summary: Supprimer une catégorie
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/types-candidatures:
+    get:
+      tags: [Admin - Types Candidatures]
+      summary: Lister les types de candidature
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des types de candidature
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TypeCandidature'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Types Candidatures]
+      summary: Créer un type de candidature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeCandidatureCreateRequest'
+      responses:
+        '201':
+          description: Type de candidature créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TypeCandidature'
+  /admin/types-candidatures/{id}:
+    get:
+      tags: [Admin - Types Candidatures]
+      summary: Récupérer un type de candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Type de candidature
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TypeCandidature'
+    put:
+      tags: [Admin - Types Candidatures]
+      summary: Mettre à jour un type de candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeCandidatureUpdateRequest'
+      responses:
+        '200':
+          description: Type de candidature mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TypeCandidature'
+    delete:
+      tags: [Admin - Types Candidatures]
+      summary: Supprimer un type de candidature
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/bilan-recommandations:
+    get:
+      tags: [Admin - Bilan Recommandations]
+      summary: Lister les recommandations de bilan
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des recommandations de bilan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BilanRecommandation'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Bilan Recommandations]
+      summary: Créer une recommandation de bilan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BilanRecommandationCreateRequest'
+      responses:
+        '201':
+          description: Recommandation de bilan créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BilanRecommandation'
+  /admin/bilan-recommandations/{id}:
+    get:
+      tags: [Admin - Bilan Recommandations]
+      summary: Récupérer une recommandation de bilan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Recommandation de bilan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BilanRecommandation'
+    put:
+      tags: [Admin - Bilan Recommandations]
+      summary: Mettre à jour une recommandation de bilan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BilanRecommandationUpdateRequest'
+      responses:
+        '200':
+          description: Recommandation de bilan mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BilanRecommandation'
+    delete:
+      tags: [Admin - Bilan Recommandations]
+      summary: Supprimer une recommandation de bilan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/formations:
+    get:
+      tags: [Admin - Formations]
+      summary: Lister les formations
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des formations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Formation'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Formations]
+      summary: Créer une formation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormationCreateRequest'
+      responses:
+        '201':
+          description: Formation créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Formation'
+  /admin/formations/{id}:
+    get:
+      tags: [Admin - Formations]
+      summary: Récupérer une formation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Formation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Formation'
+    put:
+      tags: [Admin - Formations]
+      summary: Mettre à jour une formation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormationUpdateRequest'
+      responses:
+        '200':
+          description: Formation mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Formation'
+    delete:
+      tags: [Admin - Formations]
+      summary: Supprimer une formation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/universites:
+    get:
+      tags: [Admin - Universités]
+      summary: Lister les universités
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des universités
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Universite'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Universités]
+      summary: Créer une université
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UniversiteCreateRequest'
+      responses:
+        '201':
+          description: Université créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Universite'
+  /admin/universites/{id}:
+    get:
+      tags: [Admin - Universités]
+      summary: Récupérer une université
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Université
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Universite'
+    put:
+      tags: [Admin - Universités]
+      summary: Mettre à jour une université
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UniversiteUpdateRequest'
+      responses:
+        '200':
+          description: Université mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Universite'
+    delete:
+      tags: [Admin - Universités]
+      summary: Supprimer une université
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/users:
+    get:
+      tags: [Admin - Users]
+      summary: Lister les utilisateurs
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: role_id
+          schema:
+            type: integer
+          description: Filtrer par rôle
+      responses:
+        '200':
+          description: Liste des utilisateurs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserWithRole'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+    post:
+      tags: [Admin - Users]
+      summary: Créer un utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: Utilisateur créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserWithRole'
+  /admin/users/{id}:
+    get:
+      tags: [Admin - Users]
+      summary: Récupérer un utilisateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Utilisateur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserWithRole'
+    put:
+      tags: [Admin - Users]
+      summary: Mettre à jour un utilisateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Utilisateur mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserWithRole'
+    delete:
+      tags: [Admin - Users]
+      summary: Supprimer un utilisateur
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204': { description: Supprimé }
+  /admin/roles:
+    get:
+      tags: [Admin - Roles]
+      summary: Lister les rôles
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des rôles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Role'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+
+  # --- Responsable Stats ---
+  /responsable/stats:
+    get:
+      tags: [Responsable - Stats]
+      summary: Statistiques du dashboard responsable
+      description: |
+        Endpoint consolidé retournant toutes les données nécessaires pour le dashboard du responsable.
+        Inclut l'aperçu global, l'analyse des rejets, la distribution des catégories, les sessions actives et l'activité récente.
+      parameters:
+        - in: query
+          name: session_id
+          schema:
+            type: integer
+          description: Filtrer par session spécifique
+        - in: query
+          name: type_id
+          schema:
+            type: integer
+          description: Filtrer par type (1=EEF, 2=eCandidat)
+        - in: query
+          name: date_debut
+          schema:
+            type: string
+            format: date
+          description: Date de début (format ISO)
+        - in: query
+          name: date_fin
+          schema:
+            type: string
+            format: date
+          description: Date de fin (format ISO)
+      responses:
+        '200':
+          description: Statistiques du dashboard
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+                        description: Aperçu global des candidatures
+                        properties:
+                          total_candidatures:
+                            type: integer
+                          evaluation_percentage:
+                            type: string
+                          categorized:
+                            type: integer
+                          pending:
+                            type: integer
+                          accepted:
+                            type: integer
+                          rejected:
+                            type: integer
+                      rejection_analysis:
+                        type: array
+                        description: Analyse des refus par motif
+                        items:
+                          type: object
+                          properties:
+                            reason_id:
+                              type: integer
+                            reason:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+                      categorization_distribution:
+                        type: array
+                        description: Distribution par catégorie
+                        items:
+                          type: object
+                          properties:
+                            categorie_id:
+                              type: integer
+                            categorie:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+                      sessions:
+                        type: array
+                        description: Sessions avec progression
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            nom:
+                              type: string
+                            date_debut:
+                              type: string
+                            date_fin:
+                              type: string
+                            type:
+                              type: string
+                            status:
+                              type: string
+                            total:
+                              type: integer
+                            evaluated:
+                              type: integer
+                            progress:
+                              type: string
+                      recent_activity:
+                        type: array
+                        description: Activité récente
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            candidat:
+                              type: object
+                            session:
+                              type: object
+                            evaluateur:
+                              type: object
+                            statut:
+                              type: string
+                            categorie:
+                              type: string
+                            evaluation:
+                              type: string
+                            updated_at:
+                              type: string
+        '401': { description: Unauthorized }
+
+  /responsable/stats/detailed:
+    get:
+      tags: [Responsable - Stats]
+      summary: Statistiques détaillées du responsable
+      description: |
+        Endpoint consolidé pour la page de statistiques détaillées.
+        Inclut la comparaison par type de session, la charge des évaluateurs,
+        les stats par université, la distribution géographique et par niveau de diplôme.
+      parameters:
+        - in: query
+          name: session_id
+          schema:
+            type: integer
+          description: Filtrer par session spécifique
+        - in: query
+          name: type_id
+          schema:
+            type: integer
+          description: Filtrer par type (1=EEF, 2=eCandidat)
+        - in: query
+          name: date_debut
+          schema:
+            type: string
+            format: date
+          description: Date de début (format ISO)
+        - in: query
+          name: date_fin
+          schema:
+            type: string
+            format: date
+          description: Date de fin (format ISO)
+      responses:
+        '200':
+          description: Statistiques détaillées
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      session_comparison:
+                        type: object
+                        description: Comparaison EEF vs eCandidat
+                        properties:
+                          by_type:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                type_id:
+                                  type: integer
+                                type:
+                                  type: string
+                                total:
+                                  type: integer
+                                evaluated:
+                                  type: integer
+                                categorized:
+                                  type: integer
+                                accepted:
+                                  type: integer
+                                rejected:
+                                  type: integer
+                                pending:
+                                  type: integer
+                                acceptance_rate:
+                                  type: string
+                          totals:
+                            type: object
+                            properties:
+                              total:
+                                type: integer
+                              accepted:
+                                type: integer
+                              rejected:
+                                type: integer
+                              pending:
+                                type: integer
+                      evaluators_workload:
+                        type: array
+                        description: Charge de travail par évaluateur
+                        items:
+                          type: object
+                          properties:
+                            evaluateur_id:
+                              type: integer
+                            nom:
+                              type: string
+                            prenom:
+                              type: string
+                            assigned:
+                              type: integer
+                            treated:
+                              type: integer
+                            pending:
+                              type: integer
+                            workload_percentage:
+                              type: string
+                            completion_rate:
+                              type: string
+                      university_stats:
+                        type: array
+                        description: Statistiques par université
+                        items:
+                          type: object
+                          properties:
+                            universite_id:
+                              type: integer
+                            nom:
+                              type: string
+                            pays:
+                              type: string
+                            candidatures_current_year:
+                              type: integer
+                            candidatures_previous_years:
+                              type: integer
+                            recruited:
+                              type: integer
+                            success_rate:
+                              type: string
+                      geographic_distribution:
+                        type: array
+                        description: Distribution géographique
+                        items:
+                          type: object
+                          properties:
+                            pays:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+                      diploma_levels:
+                        type: array
+                        description: Distribution par niveau de diplôme
+                        items:
+                          type: object
+                          properties:
+                            niveau_id:
+                              type: integer
+                            niveau:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+        '401': { description: Unauthorized }
+
+  # --- Evaluateur Stats ---
+  /evaluateur/stats:
+    get:
+      tags: [Evaluateur - Stats]
+      summary: Statistiques du dashboard évaluateur
+      description: |
+        Endpoint consolidé retournant toutes les données nécessaires pour le dashboard de l'évaluateur.
+        Inclut l'aperçu personnel, l'analyse des rejets, la distribution des catégories, les sessions assignées et l'activité récente.
+      parameters:
+        - in: query
+          name: session_id
+          schema:
+            type: integer
+          description: Filtrer par session spécifique
+        - in: query
+          name: type_id
+          schema:
+            type: integer
+          description: Filtrer par type (1=EEF, 2=eCandidat)
+        - in: query
+          name: date_debut
+          schema:
+            type: string
+            format: date
+          description: Date de début (format ISO)
+        - in: query
+          name: date_fin
+          schema:
+            type: string
+            format: date
+          description: Date de fin (format ISO)
+      responses:
+        '200':
+          description: Statistiques personnelles de l'évaluateur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+                        description: Aperçu personnel
+                        properties:
+                          assigned:
+                            type: integer
+                          completion_percentage:
+                            type: string
+                          categorized:
+                            type: integer
+                          evaluated:
+                            type: integer
+                          pending:
+                            type: integer
+                          accepted:
+                            type: integer
+                          rejected:
+                            type: integer
+                      rejection_analysis:
+                        type: array
+                        description: Analyse des rejets personnels
+                        items:
+                          type: object
+                          properties:
+                            reason_id:
+                              type: integer
+                            reason:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+                      categorization_distribution:
+                        type: array
+                        description: Distribution des catégorisations personnelles
+                        items:
+                          type: object
+                          properties:
+                            categorie_id:
+                              type: integer
+                            categorie:
+                              type: string
+                            count:
+                              type: integer
+                            percentage:
+                              type: string
+                      sessions:
+                        type: array
+                        description: Sessions assignées avec progression
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            nom:
+                              type: string
+                            date_debut:
+                              type: string
+                            date_fin:
+                              type: string
+                            type:
+                              type: string
+                            status:
+                              type: string
+                            assigned:
+                              type: integer
+                            evaluated:
+                              type: integer
+                            progress:
+                              type: string
+                      recent_activity:
+                        type: array
+                        description: Activité récente
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            candidat:
+                              type: object
+                            session:
+                              type: object
+                            statut:
+                              type: string
+                            categorie:
+                              type: string
+                            evaluation:
+                              type: string
+                            updated_at:
+                              type: string
+        '401': { description: Unauthorized }
+
+  # --- Public Reference Data ---
+  /public/universites:
+    get:
+      tags: [Public]
+      summary: Liste des universités
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        nom: { type: string }
+                        pays: { type: string, nullable: true }
+
+  /public/niveaux:
+    get:
+      tags: [Public]
+      summary: Liste des niveaux
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        nom: { type: string }
+
+  /public/bilan-recommandations:
+    get:
+      tags: [Public]
+      summary: Liste des bilans recommandations
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        nom: { type: string }
+
+  # --- Evaluateur Candidatures Annotation ---
+  /evaluateur/candidatures/{id}/annotation:
+    put:
+      tags: [Candidatures]
+      summary: Mettre à jour l'annotation d'une candidature
+      description: Met à jour les champs d'annotation du candidat lié à la candidature.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                age: { type: integer, nullable: true, minimum: 15, maximum: 99 }
+                diplome_annee: { type: integer, nullable: true }
+                diplome_universite_id: { type: integer, nullable: true }
+                diplome_formation: { type: string, nullable: true, maxLength: 255 }
+                diplome_niveau_id: { type: integer, nullable: true }
+                diplome_moyenne: { type: string, nullable: true, maxLength: 50 }
+                en_cesure: { type: boolean }
+                annee_universite_id: { type: integer, nullable: true }
+                annee_formation: { type: string, nullable: true, maxLength: 255 }
+                annee_niveau_id: { type: integer, nullable: true }
+                rang: { type: string, nullable: true, maxLength: 50 }
+                moyenne: { type: string, nullable: true, maxLength: 50 }
+                nb_absences_injustifiees: { type: integer, nullable: true, minimum: 0 }
+                niveau_langues: { type: string, nullable: true, maxLength: 50 }
+                bilan_recommandations_id: { type: integer, nullable: true }
+                labelisation: { type: string, nullable: true, maxLength: 255 }
+                caracteristiques: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Annotation mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: Candidat avec relations résolues
+        '403': { description: Accès non autorisé }
+        '404': { description: Candidature introuvable }
+        '422': { description: Erreur de validation }
+
+  # --- University Stats Endpoints ---
+  /evaluateur/candidatures/{id}/university-stats:
+    get:
+      tags: [Evaluateur - Stats]
+      summary: Statistiques de l'université du candidat
+      description: Retourne les statistiques de l'université du dernier diplôme du candidat (nombre de candidatures, recrutés, niveau calculé, commentaires).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+      responses:
+        '200':
+          description: Statistiques de l'université
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UniversityStats'
+        '403': { description: Accès non autorisé }
+        '404': { description: Candidature ou université introuvable }
+
+  /evaluateur/candidatures/{id}/university-history:
+    get:
+      tags: [Evaluateur - Stats]
+      summary: Historique des candidats de l'université
+      description: Retourne la liste des anciens candidats provenant de la même université.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 50, maximum: 100 }
+          description: Nombre maximum de résultats
+      responses:
+        '200':
+          description: Historique des candidats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UniversityHistoryEntry'
+        '403': { description: Accès non autorisé }
+        '404': { description: Candidature ou université introuvable }
+
+  # --- Responsable Candidatures Annotation ---
+  /responsable/candidatures/{id}/annotation:
+    put:
+      tags: [Candidatures]
+      summary: Mettre à jour l'annotation d'une candidature (Responsable)
+      description: Met à jour les champs d'annotation du candidat lié à la candidature.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                age: { type: integer, nullable: true, minimum: 15, maximum: 99 }
+                diplome_annee: { type: integer, nullable: true }
+                diplome_universite_id: { type: integer, nullable: true }
+                diplome_formation: { type: string, nullable: true, maxLength: 255 }
+                diplome_niveau_id: { type: integer, nullable: true }
+                diplome_moyenne: { type: string, nullable: true, maxLength: 50 }
+                en_cesure: { type: boolean }
+                annee_universite_id: { type: integer, nullable: true }
+                annee_formation: { type: string, nullable: true, maxLength: 255 }
+                annee_niveau_id: { type: integer, nullable: true }
+                rang: { type: string, nullable: true, maxLength: 50 }
+                moyenne: { type: string, nullable: true, maxLength: 50 }
+                nb_absences_injustifiees: { type: integer, nullable: true, minimum: 0 }
+                niveau_langues: { type: string, nullable: true, maxLength: 50 }
+                bilan_recommandations_id: { type: integer, nullable: true }
+                labelisation: { type: string, nullable: true, maxLength: 255 }
+                caracteristiques: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Annotation mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: Candidat avec relations résolues
+        '403': { description: Accès non autorisé }
+        '404': { description: Candidature introuvable }
+        '422': { description: Erreur de validation }
+
+  /responsable/candidatures/{id}/university-stats:
+    get:
+      tags: [Responsable - Stats]
+      summary: Statistiques de l'université du candidat
+      description: Retourne les statistiques de l'université du dernier diplôme du candidat.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+      responses:
+        '200':
+          description: Statistiques de l'université
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UniversityStats'
+        '404': { description: Candidature ou université introuvable }
+
+  /responsable/candidatures/{id}/university-history:
+    get:
+      tags: [Responsable - Stats]
+      summary: Historique des candidats de l'université
+      description: Retourne la liste des anciens candidats provenant de la même université.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          description: ID de la candidature
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 50, maximum: 100 }
+          description: Nombre maximum de résultats
+      responses:
+        '200':
+          description: Historique des candidats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UniversityHistoryEntry'
+        '404': { description: Candidature ou université introuvable }

@@ -1,0 +1,16 @@
+# API keys and secrets
+.env
+
+# Dependency directory
+node_modules
+
+# Editors
+.vscode
+
+# Ignore built ts files
+dist/**/*
+
+# Ignore postgres database and minio object store mounts
+.database
+.minio-data
+

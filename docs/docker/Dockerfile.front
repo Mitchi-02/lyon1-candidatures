@@ -1,0 +1,22 @@
+# == frontend builder layer ==
+FROM alpine:3.23 AS frontend-builder
+RUN apk add --no-cache nodejs npm
+RUN adduser -D node && mkdir /app && chown node:node /app
+USER node
+
+COPY --chown=node:node ./frontend/package.json ./frontend/package-lock.json /app/
+RUN cd /app && npm ci
+
+COPY --chown=node:node --exclude=.git ./frontend/ /app/
+ENV NEXT_PUBLIC_API_ROOT='/api/'
+RUN cd /app && npm run build
+
+# == runner layer ==
+FROM alpine:3.23 AS runner
+RUN apk add --no-cache nginx
+
+COPY --from=frontend-builder /app/out/ /static/
+COPY ./nginx.front.conf /etc/nginx/http.d/default.conf
+
+EXPOSE 80
+CMD nginx && sleep infinity
