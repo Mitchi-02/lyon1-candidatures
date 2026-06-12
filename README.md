@@ -29,4 +29,4 @@ Each package has its own README with full setup instructions:
 
 ## Team
 
-Built by a team of 6 students as part of the Master 1 project at Lyon 1.
+Built by a team of 6 students as part of the Master 2 project at Lyon 1.
